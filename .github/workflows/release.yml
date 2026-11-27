@@ -1,0 +1,33 @@
+# Runs when a version tag like v0.2.0 is pushed.
+#
+# npm trusts this workflow directly (trusted publishing), so no token is stored
+# anywhere. Each release is signed, so anyone can check which commit it was
+# built from.
+#
+# The workflow only stages the release. Nothing reaches users until the owner
+# approves it on npmjs.com with two-factor authentication. If someone ever took
+# over the repository, they still could not publish.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@latest
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: The tag must match package.json
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: Stage the release (the owner approves it on npmjs.com)
+        run: npm stage publish .

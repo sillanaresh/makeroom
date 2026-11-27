@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.context/
+*.log
+.DS_Store
+out/
+.private
+CLAUDE.local.md

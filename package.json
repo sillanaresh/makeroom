@@ -1,0 +1,62 @@
+{
+  "name": "makeroom",
+  "version": "0.1.0",
+  "description": "See what is filling your Mac and clear what is safe to clear, right from the terminal.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sillanaresh/space-cleanup.git"
+  },
+  "homepage": "https://github.com/sillanaresh/space-cleanup#readme",
+  "bugs": {
+    "url": "https://github.com/sillanaresh/space-cleanup/issues"
+  },
+  "type": "module",
+  "bin": {
+    "makeroom": "bin/makeroom.js"
+  },
+  "files": [
+    "bin",
+    "dist/**/*.js",
+    "!dist/test",
+    "!dist/dev",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "prepare": "npm run build",
+    "build": "tsc -p tsconfig.json",
+    "start": "npm run build && node bin/makeroom.js",
+    "demo": "npm run build && node bin/makeroom.js --demo",
+    "test": "npm run build && node --test dist/test/*.test.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepack": "npm run build",
+    "media": "npm run build && node dist/dev/media.js docs"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "os": [
+    "darwin"
+  ],
+  "keywords": [
+    "mac",
+    "macos",
+    "disk",
+    "storage",
+    "disk-space",
+    "cleanup",
+    "cleaner",
+    "cache",
+    "node_modules",
+    "xcode",
+    "simulator",
+    "cli",
+    "tui",
+    "terminal"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.0"
+  }
+}
