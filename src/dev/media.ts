@@ -10,7 +10,7 @@
  * Microsoft Edge or Brave.
  *
  * The video has music that src/dev/music.ts makes from scratch.
- *   MUSIC_STYLE=lofi|house|piano   picks the style (lofi by default)
+ *   MUSIC_STYLE=lofi|house|piano   picks the style (house by default)
  *   MUSIC=/path/to/song.mp3        uses your own song instead
  *   MUSIC_OPTIONS=/some/folder     also writes one video per style, to compare
  */
@@ -194,7 +194,7 @@ const song = (style: Style) => {
   return path;
 };
 const own = process.env.MUSIC ?? '';
-const style = (process.env.MUSIC_STYLE ?? 'lofi') as Style;
+const style = (process.env.MUSIC_STYLE ?? 'house') as Style;
 if (own && existsSync(own)) mux(own, '', join(out, 'demo.mp4'));
 else mux(song(style), STYLES[style].filter, join(out, 'demo.mp4'));
 const options = process.env.MUSIC_OPTIONS;

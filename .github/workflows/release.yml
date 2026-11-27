@@ -28,5 +28,11 @@ jobs:
       - run: npm test
       - name: The tag must match package.json
         run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - name: Skip versions that are already on npm
+        id: check
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if npm view "makeroom@$v" version >/dev/null 2>&1; then echo "makeroom $v is already on npm, so there is nothing to release."; echo "skip=true" >> "$GITHUB_OUTPUT"; fi
       - name: Stage the release (the owner approves it on npmjs.com)
+        if: steps.check.outputs.skip != 'true'
         run: npm stage publish . --loglevel verbose
