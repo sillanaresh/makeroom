@@ -2,7 +2,7 @@ import { existsSync, lstatSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { pool, run, which } from '../util/exec.js';
 import { busyIn, findRepoRoot, gitCheck, openApps, workingFolders, type Proc } from './checks.js';
-import { BUILD_BY_NAME, CACHES_WITH_RULES, INSTALLER_EXT, KNOWN, PERSONAL, type BuildSpec } from './rules.js';
+import { BUILD_BY_NAME, CACHES_WITH_RULES, INSTALLER_EXT, KNOWN, PERSONAL, type BuildSpec, plainKinds } from './rules.js';
 import type { Measurement } from './scan.js';
 import type { Action, Check, DiskInfo, Item, Part, Report } from './types.js';
 
@@ -348,7 +348,7 @@ async function findBuildFolders(input: ClassifyInput, items: Item[], claimed: Pa
         id: 'build:' + repo,
         ruleId: 'build',
         title: projectTitle(repo, home),
-        note: [...new Set(safe.map((c) => c.spec.name))].join(', '),
+        note: plainKinds(safe.map((c) => c.spec.name)),
         verdict: 'safe',
         parts,
         bytes: sum(parts),
@@ -373,7 +373,7 @@ async function findBuildFolders(input: ClassifyInput, items: Item[], claimed: Pa
         id: 'tracked:' + repo,
         ruleId: 'tracked-build',
         title: projectTitle(repo, home),
-        note: kept.map((c) => c.spec.name).join(', ') + ' · tracked by git',
+        note: plainKinds(kept.map((c) => c.spec.name)) + ' · tracked by git',
         verdict: 'keep',
         parts,
         bytes: keptBytes,
@@ -399,7 +399,7 @@ async function findBuildFolders(input: ClassifyInput, items: Item[], claimed: Pa
       id: 'nogit:' + dir,
       ruleId: 'build-no-git',
       title: projectTitle(dir, home),
-      note: [...new Set(list.map((c) => c.spec.name))].join(', '),
+      note: plainKinds(list.map((c) => c.spec.name)),
       verdict: 'ask',
       parts,
       bytes: sum(parts),

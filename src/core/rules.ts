@@ -42,6 +42,35 @@ export const BUILD_SPECS: BuildSpec[] = [
 
 export const BUILD_BY_NAME = new Map(BUILD_SPECS.map((s) => [s.name, s]));
 
+/** Plain names for build folders, shown in the list instead of the folder names. */
+const PLAIN_KIND: Record<string, string> = {
+  node_modules: 'npm packages',
+  target: 'Rust build',
+  '.next': 'Next.js build',
+  '.nuxt': 'Nuxt build',
+  '.svelte-kit': 'SvelteKit build',
+  '.turbo': 'Turbo cache',
+  '.parcel-cache': 'Parcel cache',
+  '.angular': 'Angular cache',
+  '.expo': 'Expo cache',
+  dist: 'build output',
+  build: 'build output',
+  coverage: 'test coverage',
+  '.venv': 'Python packages',
+  venv: 'Python packages',
+  Pods: 'iOS packages',
+  '.gradle': 'Gradle cache',
+  '.dart_tool': 'Dart tools',
+  '.build': 'Swift build',
+  '.zig-cache': 'Zig cache',
+  'zig-out': 'Zig build',
+};
+
+/** "target, node_modules" becomes "Rust build, npm packages". */
+export function plainKinds(names: string[]): string {
+  return [...new Set(names.map((n) => PLAIN_KIND[n] ?? n))].join(', ');
+}
+
 /* ------------------------------------------------------------------------
  * Known folders, found by where they live.
  * ---------------------------------------------------------------------- */
@@ -139,19 +168,19 @@ export const KNOWN: KnownRule[] = [
 
   // Xcode
   {
-    id: 'xcode-derived-data', paths: ['Library/Developer/Xcode/DerivedData'], title: 'Xcode build files', note: 'DerivedData', verdict: 'safe',
+    id: 'xcode-derived-data', paths: ['Library/Developer/Xcode/DerivedData'], title: 'Xcode build files', note: 'builds made by Xcode', verdict: 'safe',
     why: 'Build files and search indexes Xcode makes for each project.', back: 'Xcode makes them again on the next build.',
     action: del, contents: true, app: 'com.apple.dt.Xcode', appName: 'Xcode',
   },
   {
     id: 'xcode-device-support',
     paths: ['Library/Developer/Xcode/iOS DeviceSupport', 'Library/Developer/Xcode/watchOS DeviceSupport', 'Library/Developer/Xcode/tvOS DeviceSupport', 'Library/Developer/Xcode/visionOS DeviceSupport'],
-    title: 'iPhone debug files', note: 'DeviceSupport', verdict: 'safe',
+    title: 'iPhone debug files', note: 'for iPhones you plugged in', verdict: 'safe',
     why: 'Files Xcode copied from each device you connected.', back: 'Xcode copies them again the next time you connect that device.',
     action: del, contents: true,
   },
   {
-    id: 'simulator-caches', paths: ['Library/Developer/CoreSimulator/Caches'], title: 'Simulator caches', note: 'CoreSimulator', verdict: 'safe',
+    id: 'simulator-caches', paths: ['Library/Developer/CoreSimulator/Caches'], title: 'Simulator caches', note: 'simulator leftovers', verdict: 'safe',
     why: 'Temporary files the iPhone simulator keeps.', back: 'The simulator makes them again when it runs.',
     action: del, contents: true,
   },

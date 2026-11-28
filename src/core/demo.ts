@@ -1,3 +1,4 @@
+import { plainKinds } from './rules.js';
 import type { Action, Check, Item, Report, Verdict } from './types.js';
 
 /**
@@ -53,7 +54,7 @@ function project(path: string, folders: [string, number][], daysAgo: number, bus
   const title = path.split('/').slice(-2).join('/');
   const total = folders.reduce((a, f) => a + f[1], 0);
   const backs = [...new Set(folders.map(([f]) => (f === 'target' ? 'cargo build' : f === '.next' ? 'next build' : f === 'dist' ? 'the project build' : 'npm install')))];
-  return item('safe', title, folders.map((f) => f[0]).join(', '), total, {
+  return item('safe', title, plainKinds(folders.map((f) => f[0])), total, {
     ruleId: 'build',
     why: 'Build output and installed packages for this project.',
     back: 'Comes back with ' + (backs.length > 1 ? backs.slice(0, -1).join(', ') + ' and ' + backs[backs.length - 1] : backs[0]) + '.',
@@ -114,7 +115,7 @@ export function demoReport(): Report {
       lastUsed: now,
       where: '~/.npm/_cacache',
     }),
-    item('safe', 'Xcode build files', 'DerivedData', 5.2, {
+    item('safe', 'Xcode build files', 'builds made by Xcode', 5.2, {
       why: 'Build files and search indexes Xcode makes for each project.',
       back: 'Xcode makes them again on the next build.',
       action: { type: 'delete' },

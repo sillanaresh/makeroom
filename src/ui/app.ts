@@ -621,6 +621,20 @@ export class App {
     return this.frame(rows, top, body, bottom);
   }
 
+  /** Two bars on the finish screen: the disk before clearing, and after. */
+  private beforeAfter(W: number, freed: number): Row[] {
+    const d = this.disk!;
+    const labelW = 8;
+    const sizeW = 20;
+    const w = Math.max(10, W - 4 - labelW - sizeW - 2);
+    const bar = (used: number) => meter([{ bytes: used, color: C.measuring }], d.total, w, { height: 1 })[0];
+    const used = d.total - d.free;
+    return [
+      row([pad(2), S(padEnd('before', labelW), ST.dim), ...bar(used), pad(2), S(padStart(`${F.size(d.free)} free`, sizeW), ST.dim)]),
+      row([pad(2), S(padEnd('after', labelW), ST.dim), ...bar(Math.max(0, used - freed)), pad(2), S(padStart(`${F.size(d.free + freed)} free`, sizeW), { fg: C.safe, bold: true })]),
+    ];
+  }
+
   /** Items grouped by kind, biggest first. */
   private byKind(items: Item[]): { kind: Kind; list: Item[]; bytes: number }[] {
     const m = new Map<Kind, Item[]>();
@@ -1093,7 +1107,7 @@ export class App {
       row([]),
       ...this.bigLine(W, rows, shown, C.safe, head, sub),
       row([]),
-      ...this.meterRows(W, [{ bytes: Math.max(0, d.used - freed - (dry ? visualFreed : 0)), color: C.measuring }, { bytes: visualFreed, color: C.safe }]),
+      ...(res ? this.beforeAfter(W, dry ? visualFreed : freed) : this.meterRows(W, [{ bytes: Math.max(0, d.used - freed - (dry ? visualFreed : 0)), color: C.measuring }, { bytes: visualFreed, color: C.safe }])),
       row([]),
     ];
     const CW = W - 4;

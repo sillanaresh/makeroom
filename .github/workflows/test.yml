@@ -17,3 +17,20 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  # A real scan and a real trip to the Trash and back, on different Macs:
+  # macOS 14 (no trash command, so the older-Mac method), macOS 15, and an Intel Mac.
+  real-mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node dist/dev/smoke.js

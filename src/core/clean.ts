@@ -1,4 +1,5 @@
-import { lstatSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, realpathSync, renameSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { rm } from 'node:fs/promises';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { run } from '../util/exec.js';
@@ -90,11 +91,31 @@ async function removeForGood(p: Part, contents: boolean, home: string) {
   }
 }
 
+/**
+ * Moves a path into the Trash folder with one rename. The Trash is on the same
+ * disk as the home folder, so nothing is copied. Used on Macs before macOS 15,
+ * which have no trash command.
+ */
+export function trashByRename(path: string): string {
+  const dir = join(homedir(), '.Trash');
+  let to = join(dir, basename(path));
+  if (existsSync(to)) to = join(dir, `${basename(path)} (makeroom ${Date.now()})`);
+  renameSync(path, to);
+  return to;
+}
+
 /** Moves a path to the Trash and returns where it ended up, so it can be put back later. */
-async function moveToTrash(path: string): Promise<string | undefined> {
-  const r = await run('/usr/bin/trash', ['-v', path], { timeout: 120_000 });
-  if (r.code === 0) return /Moved "(.*)" to "(.*)"/.exec(`${r.stdout}\n${r.stderr}`)?.[2];
-  // Older macOS: ask Finder, which also allows "Put Back", and tells us where the item went.
+export async function moveToTrash(path: string): Promise<string | undefined> {
+  if (existsSync('/usr/bin/trash')) {
+    const r = await run('/usr/bin/trash', ['-v', path], { timeout: 120_000 });
+    if (r.code === 0) return /Moved "(.*)" to "(.*)"/.exec(`${r.stdout}\n${r.stderr}`)?.[2];
+  }
+  try {
+    return trashByRename(path);
+  } catch {
+    // e.g., the item is on another disk; ask Finder instead
+  }
+  // Last resort: ask Finder, which also allows "Put Back", and tells us where the item went. macOS may ask once for permission.
   const script = `tell application "Finder" to return POSIX path of ((delete (POSIX file ${JSON.stringify(path)} as alias)) as alias)`;
   const f = await run('/usr/bin/osascript', ['-e', script], { timeout: 120_000 });
   if (f.code !== 0) throw new Error('could not move it to the Trash');
