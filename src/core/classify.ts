@@ -2,7 +2,7 @@ import { existsSync, lstatSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { pool, run, which } from '../util/exec.js';
 import { busyIn, findRepoRoot, gitCheck, openApps, workingFolders, type Proc } from './checks.js';
-import { BUILD_BY_NAME, CACHES_WITH_RULES, INSTALLER_EXT, KNOWN, PERSONAL, type BuildSpec, plainKinds } from './rules.js';
+import { agentWorktrees, BUILD_BY_NAME, CACHES_WITH_RULES, INSTALLER_EXT, KNOWN, PERSONAL, type BuildSpec, plainKinds } from './rules.js';
 import type { Measurement } from './scan.js';
 import type { Action, Check, DiskInfo, Item, Part, Report } from './types.js';
 
@@ -44,6 +44,33 @@ function mtime(p: string): number | undefined {
 function projectTitle(dir: string, home: string): string {
   const rel = dir.startsWith(home + sep) ? dir.slice(home.length + 1).split(sep) : dir.split(sep).filter(Boolean);
   return rel.slice(-2).join('/');
+}
+
+/** True when the path goes through a hidden folder such as ~/.nvm, other than the folders where agents keep copies of projects. */
+function inHiddenFolder(segs: string[]): boolean {
+  for (let i = 0; i < segs.length; i++) {
+    if (!segs[i].startsWith('.')) continue;
+    const a = agentWorktrees(segs, i);
+    if (!a) return true;
+    i = a.end - 1;
+  }
+  return false;
+}
+
+/**
+ * When a project folder is a copy that an AI agent made, says which agent, with a short name for the copy.
+ * "~/code/app/.claude/worktrees/fix-login" becomes Claude Code and "app/fix-login".
+ */
+function agentCopy(dir: string, home: string): { agent: string | null; title: string } | undefined {
+  if (!dir.startsWith(home + sep)) return undefined;
+  const segs = dir.slice(home.length + 1).split(sep);
+  for (let i = 0; i < segs.length; i++) {
+    const a = segs[i].startsWith('.') ? agentWorktrees(segs, i) : undefined;
+    if (!a) continue;
+    const words = segs.filter((_, k) => k < i || k >= a.end);
+    return { agent: a.agent, title: words.slice(-2).join('/') };
+  }
+  return undefined;
 }
 
 export async function classify(input: ClassifyInput, onStep: (label: string) => void = () => {}): Promise<Report> {
@@ -282,7 +309,8 @@ async function findBuildFolders(input: ClassifyInput, items: Item[], claimed: Pa
     const spec = BUILD_BY_NAME.get(segs[segs.length - 1]);
     if (!spec) continue;
     // Skip anything inside a hidden folder (~/.nvm, ~/.vscode and so on): those belong to tools, not projects.
-    if (segs.slice(0, -1).some((s) => s.startsWith('.'))) continue;
+    // The exception is where AI agents keep their copies of projects, see AGENT_WORKTREES.
+    if (inHiddenFolder(segs.slice(0, -1))) continue;
     const parent = dirname(path);
     if (spec.markers && !spec.markers.some((f) => namesIn(parent).has(f))) continue;
     if (spec.inside && !existsSync(join(path, spec.inside))) continue;
@@ -335,6 +363,9 @@ async function findBuildFolders(input: ClassifyInput, items: Item[], claimed: Pa
     const safe = list.filter((c) => v.get(c.path)?.ignored && !v.get(c.path)?.tracked).sort((a, b) => b.bytes - a.bytes);
     const kept = list.filter((c) => !safe.includes(c));
     const busy = busyIn(repo, procs);
+    const copy = agentCopy(repo, home);
+    const title = copy ? copy.title : projectTitle(repo, home);
+    const copyNote = copy ? `${copy.agent ?? 'agent'} copy · ` : '';
     if (safe.length) {
       const parts = safe.map((c) => ({ path: c.path, bytes: c.bytes }));
       const backs = [...new Set(safe.map((c) => c.spec.back))];
@@ -347,13 +378,15 @@ async function findBuildFolders(input: ClassifyInput, items: Item[], claimed: Pa
       items.push({
         id: 'build:' + repo,
         ruleId: 'build',
-        title: projectTitle(repo, home),
-        note: plainKinds(safe.map((c) => c.spec.name)),
+        title,
+        note: copyNote + plainKinds(safe.map((c) => c.spec.name)),
         verdict: 'safe',
         parts,
         bytes: sum(parts),
         lastUsed: Math.max(...safe.map((c) => mtime(c.path) ?? 0)) || undefined,
-        why: 'Build output and installed packages for this project.',
+        why: copy
+          ? `Build output and installed packages in a copy of a project that ${copy.agent ?? 'an AI agent'} made for a task.`
+          : 'Build output and installed packages for this project.',
         back: 'Comes back with ' + joinAnd(backs) + '.',
         action: { type: 'delete' },
         checks,
@@ -372,8 +405,8 @@ async function findBuildFolders(input: ClassifyInput, items: Item[], claimed: Pa
       items.push({
         id: 'tracked:' + repo,
         ruleId: 'tracked-build',
-        title: projectTitle(repo, home),
-        note: plainKinds(kept.map((c) => c.spec.name)) + ' · tracked by git',
+        title,
+        note: copyNote + plainKinds(kept.map((c) => c.spec.name)) + ' · tracked by git',
         verdict: 'keep',
         parts,
         bytes: keptBytes,

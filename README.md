@@ -10,7 +10,7 @@ npx makeroom
 
 ## What makeroom is
 
-A Mac fills up with files that you never chose to keep. Xcode keeps copies of simulators and debug files. Every JavaScript and Rust project keeps its own build folders. Tools like npm and Homebrew keep caches of everything they download. Apps keep caches too. macOS shows most of this as "System Data", and it does not tell you what it is.
+A Mac fills up with files that you never chose to keep. Xcode keeps copies of simulators and debug files. Every JavaScript and Rust project keeps its own build folders. AI coding agents such as Codex, Claude Code and Cursor make a copy of the project for each task, and every copy gets its own build folders too. Tools like npm and Homebrew keep caches of everything they download. Apps keep caches too. macOS shows most of this as "System Data", and it does not tell you what it is.
 
 makeroom measures your whole disk in a few seconds. Then it tells you first how much space you can get back safely. Everything in that number comes back by itself when it is needed, so clearing it does not break anything. You can look at every item before anything is removed, and nothing is removed until you press `y`.
 
@@ -19,6 +19,7 @@ makeroom has no AI and needs no account. It never uses the internet, and it has 
 ## Who it is for
 
 - Developers whose disk keeps filling up with build folders, caches, simulators and Xcode files.
+- People who run AI coding agents, which leave a copy of the project behind for each task.
 - Anyone who sees a large "System Data" number in macOS settings and wants to know what is in it.
 - Anyone who wants to free space without deleting their own files by mistake.
 
@@ -140,6 +141,7 @@ macOS hides some folders from every app until you allow it, e.g., Mail, Messages
 | Kind | Examples |
 |---|---|
 | Build folders in your projects | `node_modules`, `target`, `.next`, `dist`, `build`, `.venv`, `Pods`, `.gradle`, `.dart_tool` |
+| Copies of projects made by AI agents | Build folders in the copies that Codex, Claude Code, Cursor, OpenCode and Conductor make for each task |
 | Download caches | npm, npx, pnpm, Yarn, Bun, uv, pip, Homebrew, Cargo, Gradle, Go, CocoaPods |
 | Xcode | DerivedData, iPhone debug files, simulator caches, old simulator devices, extra simulator copies, archives |
 | Downloaded models and browsers | LM Studio, Hugging Face, Whisper, Playwright, Puppeteer |
@@ -177,7 +179,7 @@ makeroom runs several `du` processes at the same time, one for each top folder i
 
 ### Deciding what is safe
 
-Known caches and tools are listed in `rules.ts` with their exact paths. Build folders are found by name, e.g., `node_modules`, and makeroom checks each one with git and with the list of running programs. It finds running programs with `lsof`, and open apps with `lsappinfo`. It reads the simulators with `xcrun simctl`. It keeps the newest copy of each simulator and offers the extra copies.
+Known caches and tools are listed in `rules.ts` with their exact paths. Build folders are found by name, e.g., `node_modules`, and makeroom checks each one with git and with the list of running programs. makeroom skips hidden folders such as `~/.nvm`, because those belong to tools. The exception is the hidden folders where AI agents keep their copies of projects, e.g., `~/.codex/worktrees` and `.claude/worktrees` inside a project. Each copy is a git worktree, so it gets the same git checks as any other project, and a copy that an agent is working in right now is skipped. It finds running programs with `lsof`, and open apps with `lsappinfo`. It reads the simulators with `xcrun simctl`. It keeps the newest copy of each simulator and offers the extra copies.
 
 ### Removing things safely
 

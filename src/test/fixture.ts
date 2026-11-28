@@ -17,6 +17,7 @@ function git(cwd: string, ...args: string[]) {
 /**
  * A pretend home folder with every case the rules must get right:
  * - app:     a git project with ignored node_modules and target (safe), and a dist folder git tracks (protected)
+ * - agents:  copies of app made by Codex (~/.codex/worktrees) and Claude Code (app/.claude/worktrees), each with node_modules (safe)
  * - loose:   a project outside git (your call)
  * - .nvm:    a tool folder with node_modules inside (must be ignored completely)
  * - Library: an app cache (safe) and an Apple cache (left alone)
@@ -37,6 +38,13 @@ export function makeHome(): string {
   git(app, 'init', '-q');
   git(app, 'add', '.');
   git(app, 'commit', '-q', '-m', 'init');
+  // Copies of app that AI agents made for tasks: git worktrees in hidden folders, each with its own node_modules.
+  const codex = join(home, '.codex', 'worktrees', 'a1b2', 'app');
+  git(app, 'worktree', 'add', '-q', codex);
+  file(join(codex, 'node_modules', 'left-pad', 'index.js'), 3 * MB);
+  const claude = join(app, '.claude', 'worktrees', 'fix-login');
+  git(app, 'worktree', 'add', '-q', claude);
+  file(join(claude, 'node_modules', 'left-pad', 'index.js'), 3 * MB);
 
   const loose = join(home, 'code', 'loose');
   file(join(loose, 'package.json'), 20);

@@ -72,6 +72,36 @@ export function plainKinds(names: string[]): string {
 }
 
 /* ------------------------------------------------------------------------
+ * Copies of projects made by AI coding agents.
+ * Agents give each task its own copy of the project (a git worktree), and
+ * each copy gets its own node_modules or target. Most agents keep these
+ * copies in hidden folders. makeroom skips hidden folders, because those
+ * belong to tools, but it looks inside these. Every build folder in them
+ * gets the same checks as in any other project.
+ * ---------------------------------------------------------------------- */
+
+export const AGENT_WORKTREES: { agent: string; path: string[] }[] = [
+  { agent: 'Claude Code', path: ['.claude', 'worktrees'] }, // inside each project
+  { agent: 'Codex', path: ['.codex', 'worktrees'] },
+  { agent: 'Cursor', path: ['.cursor', 'worktrees'] },
+  { agent: 'OpenCode', path: ['.local', 'share', 'opencode', 'worktree'] },
+];
+
+/**
+ * When the hidden folder at segs[i] is where an agent keeps its copies, returns the
+ * agent and the index just past that folder. Any other hidden folder with a
+ * `worktrees` folder inside counts too, because new agents keep appearing.
+ * Conductor keeps its copies in ~/conductor, which is not hidden, so it needs no entry.
+ */
+export function agentWorktrees(segs: string[], i: number): { agent: string | null; end: number } | undefined {
+  for (const a of AGENT_WORKTREES) {
+    if (a.path.every((s, k) => segs[i + k] === s)) return { agent: a.agent, end: i + a.path.length };
+  }
+  if (segs[i] !== '.git' && segs[i].startsWith('.') && segs[i + 1] === 'worktrees') return { agent: null, end: i + 2 };
+  return undefined;
+}
+
+/* ------------------------------------------------------------------------
  * Known folders, found by where they live.
  * ---------------------------------------------------------------------- */
 

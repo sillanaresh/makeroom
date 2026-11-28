@@ -56,7 +56,7 @@ These rules are why people can trust makeroom. Every change must keep them.
 | `src/plain.ts` | `--plain`, `--json`, `history` and `undo` output. |
 | `src/core/disk.ts` | Disk size and free space from `diskutil`, with a `statfs` fallback. |
 | `src/core/scan.ts` | Measures folders with `du`, many at once. Slow folders are split into subfolders and added back up. |
-| `src/core/rules.ts` | Known caches, tools and build folders, with the plain text for each. Most new features start here. |
+| `src/core/rules.ts` | Known caches, tools and build folders, with the plain text for each, and the hidden folders where AI agents keep copies of projects. Most new features start here. |
 | `src/core/classify.ts` | Turns measurements into items and groups. |
 | `src/core/checks.ts` | git checks, running programs (`lsof`) and open apps (`lsappinfo`). |
 | `src/core/clean.ts` | Checks again and removes, with the safety rules. Records where things went in the Trash. |

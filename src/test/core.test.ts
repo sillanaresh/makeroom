@@ -48,6 +48,18 @@ describe('scan and rules', () => {
     assert.equal(it?.preselect, false);
   });
 
+  it('finds build folders in copies of projects that AI agents made, and says which agent', () => {
+    const codex = report.items.find((i) => i.id === 'build:' + join(home, '.codex', 'worktrees', 'a1b2', 'app'));
+    assert.equal(codex?.verdict, 'safe');
+    assert.equal(codex?.title, 'a1b2/app');
+    assert.match(codex?.note ?? '', /^Codex copy · /);
+    const claude = report.items.find((i) => i.id === 'build:' + join(home, 'code', 'app', '.claude', 'worktrees', 'fix-login'));
+    assert.equal(claude?.verdict, 'safe');
+    assert.equal(claude?.title, 'app/fix-login');
+    assert.match(claude?.note ?? '', /^Claude Code copy · /);
+    assert.deepEqual(claude?.parts.map((p) => basename(p.path)), ['node_modules']);
+  });
+
   it('ignores build folders inside tool folders like ~/.nvm', () => {
     const all = report.items.flatMap((i) => (i.verdict === 'safe' || i.verdict === 'ask' ? i.parts.map((p) => p.path) : []));
     assert.ok(!all.some((p) => p.includes('/.nvm/')));
