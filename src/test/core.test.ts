@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { classify } from '../core/classify.js';
+import { classify, type Lookups } from '../core/classify.js';
 import { assertRemovable, cleanItems } from '../core/clean.js';
 import { measure, planRoots } from '../core/scan.js';
 import { planUndo, runUndo } from '../core/undo.js';
@@ -12,10 +12,10 @@ import { makeHome } from './fixture.js';
 
 const disk: DiskInfo = { name: 'Test', total: 100e9, free: 50e9, used: 50e9, macos: 10e9, dataUsed: 40e9, source: 'apfs' };
 
-async function scan(home: string): Promise<Report> {
+async function scan(home: string, lookups?: Lookups): Promise<Report> {
   const { roots, looseBytes } = planRoots(home, { system: false });
   const m = await measure(roots, looseBytes, () => {});
-  return classify({ m, disk, home, fullDiskAccess: true, elapsedMs: 0, selfPath: '/nowhere', simulators: false });
+  return classify({ m, disk, home, fullDiskAccess: true, elapsedMs: 0, selfPath: '/nowhere', simulators: false, lookups });
 }
 
 describe('scan and rules', () => {
@@ -58,6 +58,15 @@ describe('scan and rules', () => {
     assert.equal(claude?.title, 'app/fix-login');
     assert.match(claude?.note ?? '', /^Claude Code copy · /);
     assert.deepEqual(claude?.parts.map((p) => basename(p.path)), ['node_modules']);
+  });
+
+  it('counts a project as in use when it cannot check for running programs', async () => {
+    const unknown: Lookups = { procs: Promise.resolve(null), apps: Promise.resolve(new Map()), sims: Promise.resolve(null) };
+    const r = await scan(home, unknown);
+    const it = r.items.find((i) => i.id === 'build:' + join(home, 'code', 'app'));
+    assert.equal(it?.busy, true);
+    assert.equal(it?.preselect, false);
+    assert.ok(it?.checks.some((c) => c.ok === false && c.text.includes('could not check')));
   });
 
   it('ignores build folders inside tool folders like ~/.nvm', () => {
@@ -166,9 +175,11 @@ describe('cleaning', () => {
   it('undo puts back what went to the Trash, and never overwrites anything', async () => {
     const dmg = join(home, 'Downloads', 'Installer.dmg');
     const it = report.items.find((i) => i.ruleId === 'installers')!;
-    await cleanItems([it], opts());
+    const res = await cleanItems([it], opts());
     assert.ok(!existsSync(dmg));
-    const plan = planUndo(home);
+    // The finish screen asks for its own clean by file, and never gets a different one.
+    assert.equal(planUndo(home, join(home, 'not-this-clean.json')).entry, null);
+    const plan = planUndo(home, res.logPath);
     assert.equal(plan.back.length, 1);
     const r = runUndo(plan);
     assert.equal(r.restored.length, 1);

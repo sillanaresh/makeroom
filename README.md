@@ -177,9 +177,11 @@ makeroom asks macOS for the size of the disk and how much is free, with `diskuti
 
 makeroom runs several `du` processes at the same time, one for each top folder in your home folder and in `~/Library`. A few folders are much slower to measure than the rest, e.g., `/Applications`, which holds Xcode. makeroom splits those into their subfolders and measures the subfolders at the same time. Then it adds the totals back up. On a test Mac, the measuring time went from 9.7 seconds to 5.8 seconds, and the totals were the same.
 
+Measuring takes most of the time, so the other checks run while it measures: reading the disk, asking `lsof` which programs are running, asking which apps are open, and asking Xcode about simulators. Once the measuring ends, the rest takes less than a tenth of a second. makeroom keeps the size of every folder of 64 kB or more. Smaller folders deep down still count toward the folder they are in, but are not kept one by one, which keeps memory use under about 100 MB.
+
 ### Deciding what is safe
 
-Known caches and tools are listed in `rules.ts` with their exact paths. Build folders are found by name, e.g., `node_modules`, and makeroom checks each one with git and with the list of running programs. makeroom skips hidden folders such as `~/.nvm`, because those belong to tools. The exception is the hidden folders where AI agents keep their copies of projects, e.g., `~/.codex/worktrees` and `.claude/worktrees` inside a project. Each copy is a git worktree, so it gets the same git checks as any other project, and a copy that an agent is working in right now is skipped. It finds running programs with `lsof`, and open apps with `lsappinfo`. It reads the simulators with `xcrun simctl`. It keeps the newest copy of each simulator and offers the extra copies.
+Known caches and tools are listed in `rules.ts` with their exact paths. Build folders are found by name, e.g., `node_modules`, and makeroom checks each one with git and with the list of running programs. makeroom skips hidden folders such as `~/.nvm`, because those belong to tools. The exception is the hidden folders where AI agents keep their copies of projects, e.g., `~/.codex/worktrees` and `.claude/worktrees` inside a project. Each copy is a git worktree, so it gets the same git checks as any other project, and a copy that an agent is working in right now is skipped. It finds running programs with `lsof`, and open apps with `lsappinfo`. If `lsof` cannot answer, makeroom counts every project as in use, so it never guesses that nothing is running. It reads the simulators with `xcrun simctl`. It keeps the newest copy of each simulator and offers the extra copies.
 
 ### Removing things safely
 
@@ -203,7 +205,7 @@ The disk bar is made of braille characters, which every Mac terminal can show. T
 
 - The package is about 60 kB and has no dependencies.
 - makeroom starts in about 50 milliseconds.
-- The scan of a full Mac takes about 6 seconds.
+- The scan of a full Mac takes about 6 seconds, and the app uses less than about 100 MB of memory.
 
 ### Tests and releases
 

@@ -22,8 +22,12 @@ const exists = (p: string) => {
   }
 };
 
-export function planUndo(home: string): UndoPlan {
-  const entry = readHistory().find((e) => !e.undoneAt) ?? null;
+/**
+ * Plans undoing the most recent clean that was not undone yet, or the clean saved in `file`.
+ * The finish screen passes its own file, so it can never undo an older clean by mistake.
+ */
+export function planUndo(home: string, file?: string): UndoPlan {
+  const entry = readHistory().find((e) => !e.undoneAt && (!file || e.file === file)) ?? null;
   const plan: UndoPlan = { entry, back: [], blocked: [], regrows: [] };
   if (!entry) return plan;
   const trash = join(home, '.Trash') + sep;

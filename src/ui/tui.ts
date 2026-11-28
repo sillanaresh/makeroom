@@ -198,7 +198,8 @@ export function runTui(opts: { demo: boolean; dryRun: boolean }): Promise<string
           stopClean = true;
           return;
         case 'undo': {
-          const r = runUndo(planUndo(homedir()));
+          if (!lastClean?.logPath) return;
+          const r = runUndo(planUndo(homedir(), lastClean.logPath));
           app.undoDone(r.restored.length, r.restored.reduce((a, b) => a + b.bytes, 0));
           return;
         }

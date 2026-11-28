@@ -90,6 +90,27 @@ describe('app', () => {
     assert.deepEqual(a.key({ name: 'char', ch: 'y' }), { type: 'clean' });
   });
 
+  it('offers undo after every real clean, not only the first one', () => {
+    const a = new App({ demo: false, dryRun: false, keep: new Set(), history: [] });
+    const r = demoReport();
+    a.disk = r.disk;
+    const cleanOnce = () => {
+      a.setReport(r, 0);
+      a.key({ name: 'enter' });
+      assert.deepEqual(a.key({ name: 'char', ch: 'y' }), { type: 'clean' });
+      a.cleanState!.result = { steps: [], freeBefore: 0, freeAfter: 1e9, trashed: 1e6, dryRun: false, startedAt: 0, endedAt: 1, logPath: '/history/clean.json' };
+    };
+    cleanOnce();
+    assert.deepEqual(a.key({ name: 'char', ch: 'u' }), { type: 'undo' });
+    a.undoDone(1, 1e6);
+    assert.equal(a.key({ name: 'char', ch: 'u' }), undefined, 'one undo per clean');
+    cleanOnce();
+    assert.deepEqual(a.key({ name: 'char', ch: 'u' }), { type: 'undo' });
+    // Without a saved record of where things went, there is nothing to undo.
+    a.cleanState!.result!.logPath = undefined;
+    assert.equal(a.key({ name: 'char', ch: 'u' }), undefined);
+  });
+
   it('opens on the answer screen, with everything one key away', () => {
     const a = new App({ demo: true, dryRun: false, keep: new Set(), history: [] });
     const r = demoReport();

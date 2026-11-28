@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { realpathSync } from 'node:fs';
-import { classify } from './classify.js';
+import { classify, startLookups } from './classify.js';
 import { demoReport } from './demo.js';
 import { readDisk } from './disk.js';
 import { hasFullDiskAccess, measure, planRoots, type MeasureProgress } from './scan.js';
@@ -26,8 +26,15 @@ function selfPath(): string {
 export async function scanMac(hooks: ScanHooks): Promise<Report> {
   const started = Date.now();
   const home = homedir();
-  const disk = await readDisk();
-  hooks.onDisk(disk);
+  // Measuring folders takes most of the time, so everything that does not need the sizes starts at the same moment:
+  // reading the disk, and asking which programs and apps are running and which simulators exist.
+  const disk = readDisk().then((d) => {
+    hooks.onDisk(d);
+    return d;
+  });
+  const lookups = startLookups();
+  // These are awaited later; until then, a failure must not crash the app.
+  for (const p of [disk, lookups.procs, lookups.apps, lookups.sims]) p.catch(() => {});
   const { roots, looseBytes } = planRoots(home);
   const m = await measure(
     roots,
@@ -35,9 +42,10 @@ export async function scanMac(hooks: ScanHooks): Promise<Report> {
     (p) => hooks.onMeasure(p, p.finished.slice().sort((a, b) => b.bytes - a.bytes)),
     { signal: hooks.signal },
   );
+  const d = await disk;
   hooks.onMeasured();
   const report = await classify(
-    { m, disk, home, fullDiskAccess: hasFullDiskAccess(home), elapsedMs: 0, selfPath: selfPath() },
+    { m, disk: d, home, fullDiskAccess: hasFullDiskAccess(home), elapsedMs: 0, selfPath: selfPath(), lookups },
     hooks.onStep,
   );
   report.elapsedMs = Date.now() - started;

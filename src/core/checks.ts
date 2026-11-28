@@ -60,9 +60,13 @@ export interface Proc {
 /** Programs that sit in a folder without using it; a shell open in a project is not "running" anything. */
 const IDLE = new Set(['zsh', '-zsh', 'bash', '-bash', 'sh', 'fish', 'login', 'tmux', 'screen', 'npm', 'npx', 'less', 'man']);
 
-/** Every process and the folder it is working in, from `lsof`. */
-export async function workingFolders(): Promise<Proc[]> {
+/**
+ * Every process and the folder it is working in, from `lsof`.
+ * Returns null when lsof could not answer, so callers can treat "unknown" as busy.
+ */
+export async function workingFolders(): Promise<Proc[] | null> {
   const r = await run('/usr/sbin/lsof', ['-a', '-d', 'cwd', '-R', '-FpcRn'], { timeout: 10_000 });
+  if (r.timedOut || r.code === null || (r.code !== 0 && !r.stdout)) return null;
   const procs: Proc[] = [];
   let pid = 0;
   let ppid = 0;
@@ -82,9 +86,14 @@ export async function workingFolders(): Promise<Proc[]> {
   return procs;
 }
 
-/** The program running inside `folder`, if any. */
-export function busyIn(folder: string, procs: Proc[]): Proc | undefined {
-  return procs.find((p) => p.cwd === folder || p.cwd.startsWith(folder + sep));
+/**
+ * Why `folder` is in use, or undefined when nothing runs in it.
+ * When lsof could not answer, nobody knows, and that counts as in use.
+ */
+export function busyIn(folder: string, procs: Proc[] | null): string | undefined {
+  if (!procs) return 'makeroom could not check for running programs';
+  const p = procs.find((x) => x.cwd === folder || x.cwd.startsWith(folder + sep));
+  return p ? `${p.cmd} is running in this project` : undefined;
 }
 
 /** Open apps, by bundle id (like com.apple.Safari) to their name. */

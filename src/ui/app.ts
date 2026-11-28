@@ -288,7 +288,8 @@ export class App {
 
   private canUndo(): boolean {
     const res = this.cleanState?.result;
-    return !!res && !res.dryRun && !this.opts.demo && res.trashed > 0 && !this.undone;
+    // Undo needs the saved record of where things went, so without it there is nothing to offer.
+    return !!res && !res.dryRun && !this.opts.demo && res.trashed > 0 && !!res.logPath && !this.undone;
   }
 
   private moveGroup(d: number) {
@@ -314,6 +315,7 @@ export class App {
   private reviewKey(k: Key): Effect | void {
     if (k.ch === 'y') {
       this.screen = 'clean';
+      this.undone = false;
       this.cleanState = { result: null, steps: [], stopping: false, startedAt: Date.now() };
       return { type: 'clean' };
     }

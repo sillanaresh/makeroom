@@ -65,7 +65,7 @@ async function recheck(item: Item, opts: CleanOptions): Promise<{ parts: Part[];
     const procs = await workingFolders();
     const verdicts = await gitCheck(item.repo, parts.map((p) => p.path));
     const busy = busyIn(item.repo, procs);
-    if (busy) return { parts: [], reason: `${busy.cmd} is running in this project now` };
+    if (busy) return { parts: [], reason: busy };
     parts = parts.filter((p) => verdicts.get(p.path)?.ignored && !verdicts.get(p.path)?.tracked);
     if (!parts.length) return { parts, reason: 'git no longer ignores these folders' };
   }

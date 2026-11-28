@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, sep } from 'node:path';
-import { pool, run, which } from '../util/exec.js';
+import { pool, run, which, type RunResult } from '../util/exec.js';
 import { busyIn, findRepoRoot, gitCheck, openApps, workingFolders, type Proc } from './checks.js';
 import { agentWorktrees, BUILD_BY_NAME, CACHES_WITH_RULES, INSTALLER_EXT, KNOWN, PERSONAL, type BuildSpec, plainKinds } from './rules.js';
 import type { Measurement } from './scan.js';
@@ -18,6 +18,39 @@ export interface ClassifyInput {
   selfPath: string;
   /** Ask Xcode about simulators (off in tests). */
   simulators?: boolean;
+  /** The checks that do not need folder sizes. The scan starts them while folders are measured. */
+  lookups?: Lookups;
+}
+
+/** Simulator lists from Xcode's own tool, or null when Xcode is not installed. */
+interface SimLists {
+  xcrun: string;
+  runtimes: RunResult;
+  devices: RunResult;
+}
+
+export interface Lookups {
+  /** null when lsof could not answer; then every project counts as in use. */
+  procs: Promise<Proc[] | null>;
+  apps: Promise<Map<string, string>>;
+  sims: Promise<SimLists | null>;
+}
+
+async function readSimulators(): Promise<SimLists | null> {
+  const sel = await run('/usr/bin/xcode-select', ['-p'], { timeout: 5000 });
+  if (sel.code !== 0 || !sel.stdout.includes('Xcode')) return null;
+  const xcrun = which('xcrun');
+  if (!xcrun) return null;
+  const [runtimes, devices] = await Promise.all([
+    run(xcrun, ['simctl', 'runtime', 'list', '-j'], { timeout: 30_000 }),
+    run(xcrun, ['simctl', 'list', 'devices', 'unavailable', '-j'], { timeout: 30_000 }),
+  ]);
+  return { xcrun, runtimes, devices };
+}
+
+/** Starts every check that does not depend on folder sizes, so they can run while `du` measures. */
+export function startLookups(simulators = true): Lookups {
+  return { procs: workingFolders(), apps: openApps(), sims: simulators ? readSimulators() : Promise.resolve(null) };
 }
 
 export function tilde(home: string, p: string): string {
@@ -88,8 +121,9 @@ export async function classify(input: ClassifyInput, onStep: (label: string) => 
   }
   const kidsOf = (dir: string) => (children.get(dir) ?? []).slice().sort((a, b) => b.bytes - a.bytes);
 
+  const lookups = input.lookups ?? startLookups(input.simulators !== false);
   onStep('Checking which apps and tools are running');
-  const [procs, apps] = await Promise.all([workingFolders(), openApps()]);
+  const [procs, apps] = await Promise.all([lookups.procs, lookups.apps]);
 
   onStep('Asking git about build folders');
   await findBuildFolders(input, items, claimed, procs);
@@ -215,7 +249,7 @@ export async function classify(input: ClassifyInput, onStep: (label: string) => 
   }
 
   onStep('Looking at Xcode simulators');
-  const simBytes = input.simulators === false ? 0 : await findSimulators(input, items, claimed);
+  const simBytes = findSimulators(input, items, claimed, await lookups.sims);
 
   onStep('Adding up the rest');
   const measured = m.looseBytes + m.roots.reduce((a, r) => a + (m.sizes.get(r) ?? 0), 0);
@@ -284,7 +318,7 @@ interface Candidate {
   spec: BuildSpec;
 }
 
-async function findBuildFolders(input: ClassifyInput, items: Item[], claimed: Part[], procs: Proc[]) {
+async function findBuildFolders(input: ClassifyInput, items: Item[], claimed: Part[], procs: Proc[] | null) {
   const { m, home } = input;
   const listing = new Map<string, Set<string>>();
   const namesIn = (dir: string) => {
@@ -372,7 +406,7 @@ async function findBuildFolders(input: ClassifyInput, items: Item[], claimed: Pa
       const checks: Check[] = [
         { ok: true, text: 'ignored by git' },
         { ok: true, text: 'nothing tracked inside' },
-        busy ? { ok: false, text: `${busy.cmd} is running in this project` } : { ok: true, text: 'nothing running here' },
+        busy ? { ok: false, text: busy } : { ok: true, text: 'nothing running here' },
       ];
       if (kept.length) checks.push({ ok: null, text: `${kept.length} more left alone: git tracks files in ${kept.length === 1 ? 'it' : 'them'}` });
       items.push({
@@ -442,7 +476,7 @@ async function findBuildFolders(input: ClassifyInput, items: Item[], claimed: Pa
       action: { type: 'delete' },
       checks: [
         { ok: null, text: 'not a git project' },
-        busy ? { ok: false, text: `${busy.cmd} is running in this project` } : { ok: true, text: 'nothing running here' },
+        busy ? { ok: false, text: busy } : { ok: true, text: 'nothing running here' },
       ],
       question: { text: 'Remove these build folders?', select: 'yes, select them', keep: 'no, keep them' },
       inside: parts.slice(0, 3).map((p) => ({ name: relative(dir, p.path), bytes: p.bytes })),
@@ -483,14 +517,11 @@ interface Runtime {
 }
 
 /** Simulator runtimes live on their own disk images, so `du` cannot see them. Xcode's own tool can. */
-async function findSimulators(input: ClassifyInput, items: Item[], claimed: Part[]): Promise<number> {
-  const sel = await run('/usr/bin/xcode-select', ['-p'], { timeout: 5000 });
-  if (sel.code !== 0 || !sel.stdout.includes('Xcode')) return 0;
-  const xcrun = which('xcrun');
-  if (!xcrun) return 0;
+function findSimulators(input: ClassifyInput, items: Item[], claimed: Part[], sims: SimLists | null): number {
+  if (!sims) return 0;
+  const { xcrun, runtimes: r, devices: d } = sims;
   let total = 0;
 
-  const r = await run(xcrun, ['simctl', 'runtime', 'list', '-j'], { timeout: 30_000 });
   if (r.code === 0) {
     let data: Record<string, Runtime> = {};
     try {
@@ -558,7 +589,6 @@ async function findSimulators(input: ClassifyInput, items: Item[], claimed: Part
     }
   }
 
-  const d = await run(xcrun, ['simctl', 'list', 'devices', 'unavailable', '-j'], { timeout: 30_000 });
   if (d.code === 0) {
     try {
       const data = JSON.parse(d.stdout) as { devices?: Record<string, { dataPath?: string }[]> };

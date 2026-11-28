@@ -27,9 +27,8 @@ async function diskutilJson(args: string[]): Promise<Record<string, unknown>> {
  */
 export async function readDisk(): Promise<DiskInfo> {
   try {
-    const info = await diskutilJson(['info', '-plist', '/']);
+    const [info, list] = await Promise.all([diskutilJson(['info', '-plist', '/']), diskutilJson(['apfs', 'list', '-plist'])]);
     const ref = String(info.APFSContainerReference ?? '');
-    const list = await diskutilJson(['apfs', 'list', '-plist']);
     const containers = (list.Containers ?? []) as ApfsContainer[];
     const c = containers.find((x) => x.ContainerReference === ref);
     if (!c || !c.CapacityCeiling) throw new Error('no container');

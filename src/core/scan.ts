@@ -16,7 +16,7 @@ export interface MeasureProgress {
 }
 
 export interface Measurement {
-  /** Size in bytes of every folder that was measured, by absolute path. */
+  /** Size in bytes of every measured folder of at least 64 kB, plus each folder `du` was started on and its direct subfolders, by absolute path. */
   sizes: Map<string, number>;
   /** Loose files at the top of the home folder and ~/Library. */
   looseBytes: number;
@@ -69,6 +69,14 @@ export function planRoots(home = homedir(), opts: { system?: boolean } = {}): { 
 }
 
 const DENIED = /^du: (.+): (Operation not permitted|Permission denied)$/;
+
+/**
+ * Folders deep down that are smaller than this still count toward the size of the
+ * folder they are in, but are not kept one by one. Most folders on a Mac are tiny,
+ * so this saves a lot of memory. Direct subfolders of each measured folder are always
+ * kept, e.g., every app's folder in ~/Library/Caches, however small.
+ */
+const SMALLEST = 64 * 1024;
 
 /**
  * Folders that are big and slow to measure in one go. They are measured in
@@ -219,10 +227,11 @@ export function measure(
           const path = line.slice(tab + 1);
           if (!Number.isFinite(kb)) return;
           const bytes = kb * 1024;
-          sizes.set(path, bytes);
+          const top = dirname(path) === dir;
+          if (bytes >= SMALLEST || top || path === dir) sizes.set(path, bytes);
           folders++;
           current = path;
-          if (dirname(path) === dir) partial.set(dir, (partial.get(dir) ?? 0) + bytes);
+          if (top) partial.set(dir, (partial.get(dir) ?? 0) + bytes);
           const now = Date.now();
           if (now - lastEmit > 60) {
             lastEmit = now;
