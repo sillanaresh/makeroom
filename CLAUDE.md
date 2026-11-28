@@ -88,7 +88,6 @@ All text that people read follows one plain style. This covers the screen, the R
 2. Tag the commit, e.g., `git tag v0.2.0`, and push the commit and the tag.
 3. `.github/workflows/release.yml` runs the tests and stages the release with `npm stage publish`. GitHub can only stage a release, not publish it.
 4. The owner approves the staged release on npmjs.com with two-factor authentication. Only then can people install it.
-
 5. Update the Homebrew formula in the `sillanaresh/homebrew-tap` repo: set `url` to the new npm tarball and `sha256` to its checksum (`curl -sL <url> | shasum -a 256`), then push. Test with `brew reinstall sillanaresh/tap/makeroom`.
 
 `npm pack --dry-run` should list about 29 files at about 60 kB, with no tests and nothing from `src/dev`.
