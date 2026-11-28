@@ -19,12 +19,13 @@ jobs:
       - run: npm test
 
   # A real scan and a real trip to the Trash and back, on different Macs:
-  # macOS 14 (no trash command, so the older-Mac method), macOS 15, and an Intel Mac.
+  # Apple silicon, Intel, and the newest macOS GitHub offers. The method for Macs
+  # without the trash command is tested directly on each one.
   real-mac:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15, macos-15-intel]
+        os: [macos-15, macos-15-intel, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:

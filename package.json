@@ -1,6 +1,6 @@
 {
   "name": "makeroom",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "See what is filling your Mac and clear what is safe to clear, right from the terminal.",
   "repository": {
     "type": "git",

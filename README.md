@@ -6,6 +6,12 @@ makeroom shows you what is filling your Mac and clears what is safe to clear. It
 npx makeroom
 ```
 
+Or with Homebrew, if you don't have Node.js:
+
+```bash
+brew install sillanaresh/tap/makeroom
+```
+
 ![makeroom scanning a Mac, showing the answer, the full list, the map, and clearing](docs/demo.gif)
 
 ## What makeroom is
@@ -207,6 +213,8 @@ The disk bar is made of braille characters, which every Mac terminal can show. T
 
 The tests build a pretend home folder with every hard case, e.g., a build folder that git tracks, a project outside git, and a link to a build folder. They check that only the right things are removed. They use a pretend Trash, so running them never touches your own Trash. GitHub runs the tests on a Mac for every change.
 
+GitHub also runs a check on real Macs for every change, on Apple silicon and on Intel. It scans the whole disk, then moves a dummy file it made to the Trash and puts it back with undo. On Macs before macOS 15, which have no `trash` command, makeroom moves things into the Trash folder itself. The check tests that way too.
+
 Releases go through three steps:
 
 1. The owner pushes a version tag to GitHub.
@@ -217,9 +225,11 @@ Each release is signed, so anyone can check which commit it was built from. Even
 
 ## Questions
 
-### What is the difference between npx and npm?
+### What is the difference between npx, npm and brew?
 
 npm is where JavaScript packages live, and it is also the tool that installs them. `npx makeroom` downloads makeroom, runs it, and leaves nothing installed. If you want the `makeroom` command to stay, install it once with `npm install -g makeroom`.
+
+If you don't have Node.js, use Homebrew instead: `brew install sillanaresh/tap/makeroom`. Homebrew installs Node.js for you if it is missing. Then run `makeroom`.
 
 ### Does it work in Apple's Terminal?
 
@@ -235,8 +245,8 @@ Yes. `npx makeroom --demo` uses a made-up Mac and reads nothing. `npx makeroom -
 
 ## Requirements
 
-- macOS.
-- Node.js 20.11 or newer. You can install it with `brew install node`.
+- macOS, on Apple silicon or Intel.
+- Node.js 20.11 or newer for `npx`. Homebrew installs it for you.
 
 ## Develop
 
