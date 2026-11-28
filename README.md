@@ -6,12 +6,6 @@ makeroom shows you what is filling your Mac and clears what is safe to clear. It
 npx makeroom
 ```
 
-Or with Homebrew, if you don't have Node.js:
-
-```bash
-brew install sillanaresh/tap/makeroom
-```
-
 ![makeroom scanning a Mac, showing the answer, the full list, the map, and clearing](docs/demo.gif)
 
 ## What makeroom is
@@ -229,7 +223,13 @@ Each release is signed, so anyone can check which commit it was built from. Even
 
 npm is where JavaScript packages live, and it is also the tool that installs them. `npx makeroom` downloads makeroom, runs it, and leaves nothing installed. If you want the `makeroom` command to stay, install it once with `npm install -g makeroom`.
 
-If you don't have Node.js, use Homebrew instead: `brew install sillanaresh/tap/makeroom`. Homebrew installs Node.js for you if it is missing. Then run `makeroom`.
+If you don't have Node.js, you can install makeroom with Homebrew, which installs Node.js for you:
+
+```bash
+brew install sillanaresh/tap/makeroom
+```
+
+A shorter `brew install makeroom` will work once makeroom is part of Homebrew's main collection.
 
 ### Does it work in Apple's Terminal?
 
@@ -246,7 +246,7 @@ Yes. `npx makeroom --demo` uses a made-up Mac and reads nothing. `npx makeroom -
 ## Requirements
 
 - macOS, on Apple silicon or Intel.
-- Node.js 20.11 or newer for `npx`. Homebrew installs it for you.
+- Node.js 20.11 or newer, for `npx`. With Homebrew, it is installed for you.
 
 ## Develop
 
