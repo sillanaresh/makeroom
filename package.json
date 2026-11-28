@@ -4,11 +4,11 @@
   "description": "See what is filling your Mac and clear what is safe to clear, right from the terminal.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sillanaresh/space-cleanup.git"
+    "url": "git+https://github.com/sillanaresh/makeroom.git"
   },
-  "homepage": "https://github.com/sillanaresh/space-cleanup#readme",
+  "homepage": "https://github.com/sillanaresh/makeroom#readme",
   "bugs": {
-    "url": "https://github.com/sillanaresh/space-cleanup/issues"
+    "url": "https://github.com/sillanaresh/makeroom/issues"
   },
   "type": "module",
   "bin": {
